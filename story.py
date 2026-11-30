@@ -3,6 +3,8 @@ import random
 import json
 import levels.level1 as level1, levels.level2 as level2, levels.level3 as level3, levels.level4 as level4, levels.level5 as level5, levels.level6 as level6, levels.level7 as level7, levels.level8 as level8, levels.level9 as level9, levels.level10 as level10, levels.level11 as level11, levels.level12 as level12, levels.level13 as level13, levels.level14 as level14, levels.level15 as level15, levels.level16 as level16, levels.level17 as level17, levels.level18 as level18, levels.level19 as level19, levels.level20 as level20
 import questionfile as qf
+from design import COLOURS
+import design
 
 levels = [level1, level2, level3, level4, level5, level6, level7, level8, level9, level10,
           level11, level12, level13, level14, level15, level16, level17, level18, level19, level20]
@@ -22,17 +24,24 @@ def save_progress(win):
     user_confirm_lbl = Label(win, text="Would you like to make a marker?")
     button_frame = Frame(win)
 
+    design.style_heading(info_lbl_1)
+    design.style_body(user_confirm_lbl)
+    design.style_frame(button_frame)
+
     info_lbl_1.pack()
     user_confirm_lbl.pack()
     button_frame.pack()
 
-    user_confirm_yes_btn = Button(button_frame, text="Yes", command=lambda: user_save_confirm(win, info_lbl_1, "Yes"))
-    user_confirm_no_btn = Button(button_frame, text="No", command=lambda: user_save_confirm(win, info_lbl_1, "No"))
+    user_confirm_yes_btn = Button(button_frame, text="Yes", command=lambda: user_save_confirm(win, [info_lbl_1, user_confirm_lbl, button_frame], "Yes"))
+    user_confirm_no_btn = Button(button_frame, text="No", command=lambda: user_save_confirm(win, [info_lbl_1, user_confirm_lbl, button_frame], "No"))
+
+    design.style_button(user_confirm_yes_btn)
+    design.style_button(user_confirm_no_btn)
 
     user_confirm_yes_btn.grid(row=0, column=0)
     user_confirm_no_btn.grid(row=0, column=1)
 
-def get_text(win, entry):
+def get_text(frame, entry):
     save_name = entry.get()
     
     name = save_name
@@ -49,20 +58,46 @@ def get_text(win, entry):
     with open(SAVE_FILE, "w") as f:
         json.dump(list_of_saves, f, indent=2)
 
+    for widgit in frame.winfo_children():
+        widgit.destroy()
+
+    info_lbl_a = Label(frame, text=f"{save_name}: Saved Successfully")
+    design.style_heading(info_lbl_a)
+    info_lbl_a.pack()
 
 
-def user_save_confirm(win, label, confirmation):
+
+def user_save_confirm(win, widgit_list, confirmation):
     global save_name
-    if confirmation == "Yes":
-        save_name_label = Label(win, text="Name the marker: ")
-        entry_frame = Frame(win)
-        save_name_entry = Entry(entry_frame)
-        entry_btn = Button(entry_frame, text="->", command=lambda: get_text(win, save_name_entry))
+    win.after(500, lambda: widgit_destroy(widgit_list))
+    confirm_frame = Frame(win)
+    save_name_label = Label(confirm_frame)
 
-        save_name_label.pack()
+    design.style_frame(confirm_frame)
+    design.style_heading(save_name_label)
+
+    confirm_frame.pack()
+    save_name_label.pack()
+    
+    if confirmation == "Yes":
+        save_name_label.config(text="Name the marker: ")
+        entry_frame = Frame(confirm_frame)
+        save_name_entry = Entry(entry_frame)
+        entry_btn = Button(entry_frame, text="->", command=lambda: get_text(confirm_frame, save_name_entry))
+
+
+        design.style_frame(entry_frame)
+        design.style_button(entry_btn)
+
+        
         entry_frame.pack()
         save_name_entry.grid(row=0, column=0)
         entry_btn.grid(row=0, column=1)
+    else:
+        win.after(1000, lambda: save_name_label.config(text="Seems the Time machine will be seeing some use."))
+        win.after(5000, lambda: win.destroy())
+
+
 
         
 
@@ -105,14 +140,21 @@ game_state = {
     "question count": question_count
 }
 
+stats_frame = None
+
 
 list_of_saves = load_saves()
 
 def next_level_confirm(win):
     confirmation_lbl = Label(win, text="Would you like to proceed to the next sector?")
     button_frame = Frame(win)
-    confirm_yes_btn = Button(button_frame, text="Yes", command=lambda: begin_next_level_confirm(win, confirmation_lbl, "Yes"))
-    confirm_no_btn = Button(button_frame, text="No", command=lambda: begin_next_level_confirm(win, confirmation_lbl, "No"))
+    confirm_yes_btn = Button(button_frame, text="Yes", command=lambda: begin_next_level_confirm(win, [confirmation_lbl, button_frame], "Yes"))
+    confirm_no_btn = Button(button_frame, text="No", command=lambda: begin_next_level_confirm(win, [confirmation_lbl, button_frame], "No"))
+
+    design.style_heading(confirmation_lbl)
+    design.style_frame(button_frame)
+    design.style_button(confirm_yes_btn)
+    design.style_button(confirm_no_btn)
 
     confirmation_lbl.pack()
     button_frame.pack()
@@ -121,20 +163,28 @@ def next_level_confirm(win):
 
 
 
-def begin_next_level_confirm(win, label, confirmation):
+def begin_next_level_confirm(win, widgit_list, confirmation):
     if confirmation == "No":
-        label.config(text="Rest well. We can continue a next time. Let's put a marker on the map.")
-        save_progress(win)
+        win.after(1500, lambda: widgit_destroy(widgit_list))
+        info_lbl_b = Label(win, text="Rest well. We can continue a next time.")
+        design.style_heading(info_lbl_b)
+        info_lbl_b.pack()
+        win.after(3000, lambda: widgit_destroy([info_lbl_b]))    
+        win.after(1500, lambda: save_progress(win))
     else:
-        win.after(1000, lambda: next_level(win))
+        win.after(1500, lambda: next_level(win))
         
-def begin_confirm(win, label, confirmation):
+def begin_confirm(win, label, frame, confirmation):
     if confirmation == "Yes":
         label.config(text="May your calculations be true.")
-        game_loop(win)
+        win.after(500, lambda: widgit_destroy([label, frame]))
+        win.after(600, lambda: game_loop(win))
     else:
         label.config(text="We understand the burden is too heavy.")
-        
+
+def widgit_destroy(widgit_list):
+    for widgit in widgit_list:
+        widgit.destroy()
 
 def next_level(win):
     global current_level, current_level_data, playing, keywords, question_count, cells_collected, cells_to_be_collected
@@ -147,9 +197,13 @@ def next_level(win):
     section_title_lbl = Label(win)
     story_text_lbl = Label(win)
 
+    design.style_title(section_title_lbl)
+    design.style_body(story_text_lbl)
+
     current_level += 1
     if current_level >= len(levels):
         info_lbl_1.config(text="You've stabalized all the sectors!")
+        design.style_title(info_lbl_1)
         info_lbl_1.pack()
         #exit
     else:
@@ -170,17 +224,27 @@ def next_level(win):
         win.after(1000, lambda: game_loop(win))
 
 def display_current_stats(win):
-    global in_play_integrity, reactor_integrity, cells_collected, cells_to_be_collected
+    global in_play_integrity, reactor_integrity, cells_collected, cells_to_be_collected, stats_frame
 
-    reactor_int_lbl = Label(win, text=f"Reactor Integrity is at {in_play_integrity}/{reactor_integrity}")
-    cells_col_lbl = Label(win, text=f"Cells collected: {cells_collected}/{cells_to_be_collected}")
+    stats_frame = Frame(win)
 
+    reactor_int_lbl = Label(stats_frame, text=f"Reactor Integrity is at {in_play_integrity}/{reactor_integrity}")
+    cells_col_lbl = Label(stats_frame, text=f"Cells collected: {cells_collected}/{cells_to_be_collected}")
+
+    design.style_frame(stats_frame)
+    design.style_body(reactor_int_lbl)
+    design.style_body(cells_col_lbl)
+
+    stats_frame.pack()
     reactor_int_lbl.pack()
     cells_col_lbl.pack()
 
 def questions(win, question_type, position, keyword, movement_int):
     question_frame = Frame(win)
     question_lbl = Label(question_frame)
+
+    design.style_frame(question_frame)
+    design.style_body(question_lbl)
 
     answer_list = []
 
@@ -193,6 +257,12 @@ def questions(win, question_type, position, keyword, movement_int):
     answer_1_btn = Button(button_frame)
     answer_2_btn = Button(button_frame)
     answer_3_btn = Button(button_frame)
+
+    design.style_frame(button_frame)
+    design.style_button(answer_1_btn)
+    design.style_button(answer_2_btn)
+    design.style_button(answer_3_btn)
+
 
     # get question
     if question_type == "Regular":
@@ -215,7 +285,7 @@ def questions(win, question_type, position, keyword, movement_int):
     question_frame.pack()
     question_lbl.pack()
 
-    button_frame.pack()
+    button_frame.pack(fill="x", expand=True, padx=10, anchor="n")
 
     answer_1_btn.config(text=answer_list[0], command=lambda: check_answer(win, answer_list[0], question_type, position, keyword, movement_int))
     answer_2_btn.config(text=answer_list[1], command=lambda: check_answer(win, answer_list[1], question_type, position, keyword, movement_int))
@@ -223,9 +293,9 @@ def questions(win, question_type, position, keyword, movement_int):
 
 
 
-    answer_1_btn.grid(row=0, column=0)
-    answer_2_btn.grid(row=0, column=1)
-    answer_3_btn.grid(row=0, column=2)
+    answer_1_btn.grid(row=0, column=0, padx=10, sticky='ews')
+    answer_2_btn.grid(row=0, column=1, padx=10, sticky='ews')
+    answer_3_btn.grid(row=0, column=2, padx=10, sticky='ews')
     
 
 def answers(qtype, position, movement_int, keyword):
@@ -260,14 +330,19 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
     correct_answer = answers(question_type, float(position), float(movement_int), keyword)[0]
 
     for widgit in win.winfo_children():
-            if isinstance(widgit, Frame):
-                widgit.destroy()
+        if isinstance(widgit, Frame):
+            widgit.destroy()
 
     ans_check_frame = Frame(win)
     message_lbl_1 = Label(ans_check_frame)
     message_lbl_2 = Label(ans_check_frame)
 
+    design.style_frame(ans_check_frame)
+    design.style_heading(message_lbl_1)
+    design.style_heading(message_lbl_2)
+
     ans_check_frame.pack()
+
 
 
     if new_position == correct_answer:   #type: ignore
@@ -284,7 +359,7 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
             win.after(1200, lambda: next_level_confirm(win))
             
         else:
-            win.after(1200, lambda: next_question(win))
+            win.after(1200, lambda: next_question(win, [message_lbl_1]))
         
         
     else:
@@ -298,16 +373,14 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
             message_lbl_2.config(text="The reactor has failed. It's over for us all.")
             message_lbl_2.pack()
         else:
-            win.after(1200, lambda: next_question(win))
+            win.after(1200, lambda: next_question(win, message_lbl_1))
 
 
 
     
 
-def next_question(win):
-    for widgit in win.winfo_children():
-        widgit.destroy()
-
+def next_question(win, widgit_list):
+    widgit_destroy(widgit_list)
     game_loop(win)
 
 
@@ -336,19 +409,28 @@ def run_story(win, save_name=None):
     section_title_lbl = Label(win, text=current_level_data.section_title)
     story_text_lbl = Label(win, text=current_level_data.story_text)
     
+    design.style_title(section_title_lbl)
+    design.style_body(story_text_lbl)
 
     section_title_lbl.pack()
     story_text_lbl.pack()
 
     if not resumed:
         info_lbl = Label(win, text="Will you help us collect the energy cells?")
+        button_frame = Frame(win)
         
-        begin_yes_btn = Button(win, text="Yes", command=lambda: begin_confirm(win, info_lbl, "Yes"))
-        begin_no_btn = Button(win, text="No", command=lambda: begin_confirm(win, info_lbl, "No"))
+        begin_yes_btn = Button(button_frame, text="Yes", command=lambda: begin_confirm(win, info_lbl, button_frame, "Yes"))
+        begin_no_btn = Button(button_frame, text="No", command=lambda: begin_confirm(win, info_lbl, button_frame, "No"))
+
+        design.style_heading(info_lbl)
+        design.style_frame(button_frame)
+        design.style_button(begin_yes_btn)
+        design.style_button(begin_no_btn)
 
         info_lbl.pack()
-        begin_yes_btn.pack()
-        begin_no_btn.pack()  
+        button_frame.pack()
+        begin_yes_btn.grid(row=0, column=0)
+        begin_no_btn.grid(row=0, column=1)  
     else:
         game_loop(win)
 

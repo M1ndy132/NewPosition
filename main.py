@@ -1,5 +1,6 @@
 from tkinter import *
 from story import run_story, list_of_saves
+import design
 
 def run_story_save(win, save_name):
     if save_name == "New Session":
@@ -16,6 +17,9 @@ def main(win, mode):
             info_lbl_1.config(text="Marker detected.")
             info_lbl_2.config(text="Here's a list of saved markers\nPress the marker you wish to teleport to:")
 
+            design.style_heading(info_lbl_1)
+            design.style_heading(info_lbl_2)
+
             info_lbl_1.pack()
             info_lbl_2.pack()
 
@@ -26,13 +30,16 @@ def main(win, mode):
                     Button_list.append(item_button)
 
             for button in Button_list:
-                 button.pack()
+                design.style_button(button)
+                button.pack()
 
             new_session_btn = Button(win, text="New Session", command=lambda: run_story_save(win, "New Session"))
+            design.style_button(new_session_btn)
             new_session_btn.pack()
 
         else:
             run_story(win)
     else:
         info_lbl_3 = Label(win, text="Unknown Mode")
+        design.style_heading(info_lbl_3)
         info_lbl_3.pack()
