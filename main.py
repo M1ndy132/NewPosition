@@ -17,7 +17,7 @@ def main(win, mode):
             info_lbl_1.config(text="Marker detected.")
             info_lbl_2.config(text="Here's a list of saved markers\nPress the marker you wish to teleport to:")
 
-            design.style_heading(info_lbl_1)
+            design.style_title(info_lbl_1)
             design.style_heading(info_lbl_2)
 
             info_lbl_1.pack()

@@ -30,7 +30,7 @@ COLOURS = {
 
 # FONT SETTINGS
 FONTS = {
-    "title": ("Orbitron", 22, "bold"),
+    "title": ("Orbitron", 25, "bold"),
     "heading": ("Orbitron", 14, "bold"),
     "subheading": ("Rajdhani", 16, "bold"),
     "body": ("Rajdhani", 13),

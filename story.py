@@ -186,25 +186,44 @@ def widgit_destroy(widgit_list):
     for widgit in widgit_list:
         widgit.destroy()
 
+def display_narrative(win, section_title, story_text=""):
+    canvas = win.bg_canvas
+    canvas.delete("narrative")
+    center_x = win.winfo_reqwidth() // 2
+
+    canvas.create_text(
+        center_x,
+        180,
+        text=section_title,
+        fill=COLOURS["blue_light"],
+        font=design.FONTS["title"],
+        width=700,
+        justify="center",
+        tags="narrative",
+    )
+    if story_text:
+        canvas.create_text(
+            center_x,
+            330,
+            text=story_text,
+            fill=COLOURS["text"],
+            font=design.FONTS["body"],
+            width=700,
+            justify="center",
+            tags="narrative",
+        )
+
 def next_level(win):
     global current_level, current_level_data, playing, keywords, question_count, cells_collected, cells_to_be_collected
     global level, reactor_integrity, amplify_count, dissipate_count, Question_type, in_play_integrity
 
     for widgit in win.winfo_children():
-        widgit.destroy()
-
-    info_lbl_1 = Label(win)
-    section_title_lbl = Label(win)
-    story_text_lbl = Label(win)
-
-    design.style_title(section_title_lbl)
-    design.style_body(story_text_lbl)
+        if widgit is not win.bg_canvas:
+            widgit.destroy()
 
     current_level += 1
     if current_level >= len(levels):
-        info_lbl_1.config(text="You've stabalized all the sectors!")
-        design.style_title(info_lbl_1)
-        info_lbl_1.pack()
+        display_narrative(win, "You've stabalized all the sectors!")
         #exit
     else:
         current_level_data = levels[current_level]
@@ -216,11 +235,11 @@ def next_level(win):
         amplify_count = 0
         dissipate_count = 0
         in_play_integrity = reactor_integrity
-        section_title_lbl.config(text=f"{current_level_data.section_title}")
-        story_text_lbl.config(text=current_level_data.story_text)
-
-        section_title_lbl.pack()
-        story_text_lbl.pack()
+        display_narrative(
+            win,
+            current_level_data.section_title,
+            current_level_data.story_text,
+        )
         win.after(1000, lambda: game_loop(win))
 
 def display_current_stats(win):
@@ -373,7 +392,7 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
             message_lbl_2.config(text="The reactor has failed. It's over for us all.")
             message_lbl_2.pack()
         else:
-            win.after(1200, lambda: next_question(win, message_lbl_1))
+            win.after(1200, lambda: next_question(win, [message_lbl_1]))
 
 
 
@@ -404,16 +423,14 @@ def run_story(win, save_name=None):
         resumed = True
 
     for widgit in win.winfo_children():
-        widgit.destroy()
+        if widgit is not win.bg_canvas:
+            widgit.destroy()
 
-    section_title_lbl = Label(win, text=current_level_data.section_title)
-    story_text_lbl = Label(win, text=current_level_data.story_text)
-    
-    design.style_title(section_title_lbl)
-    design.style_body(story_text_lbl)
-
-    section_title_lbl.pack()
-    story_text_lbl.pack()
+    display_narrative(
+        win,
+        current_level_data.section_title,
+        current_level_data.story_text,
+    )
 
     if not resumed:
         info_lbl = Label(win, text="Will you help us collect the energy cells?")
