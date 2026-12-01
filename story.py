@@ -20,28 +20,28 @@ def load_saves():
         return []
 
 def save_progress(win):
-    info_lbl_1 = Label(win, text="Markers tell us where we left off.")
-    user_confirm_lbl = Label(win, text="Would you like to make a marker?")
-    button_frame = Frame(win)
+    canvas = win.bg_canvas
+    clear_canvas_controls(win)
+    canvas.delete("gameplay", "prompt", "feedback", "save_prompt")
+    canvas.create_text(
+        win.winfo_reqwidth() // 2,
+        500,
+        text="Markers tell us where we left off.\nWould you like to make a marker?",
+        fill=COLOURS["text"],
+        font=design.FONTS["heading"],
+        width=700,
+        justify="center",
+        tags="save_prompt",
+    )
+    show_canvas_buttons(
+        win,
+        [
+            ("Yes", lambda: user_save_confirm(win, "Yes")),
+            ("No", lambda: user_save_confirm(win, "No")),
+        ],
+    )
 
-    design.style_heading(info_lbl_1)
-    design.style_body(user_confirm_lbl)
-    design.style_frame(button_frame)
-
-    info_lbl_1.pack()
-    user_confirm_lbl.pack()
-    button_frame.pack()
-
-    user_confirm_yes_btn = Button(button_frame, text="Yes", command=lambda: user_save_confirm(win, [info_lbl_1, user_confirm_lbl, button_frame], "Yes"))
-    user_confirm_no_btn = Button(button_frame, text="No", command=lambda: user_save_confirm(win, [info_lbl_1, user_confirm_lbl, button_frame], "No"))
-
-    design.style_button(user_confirm_yes_btn)
-    design.style_button(user_confirm_no_btn)
-
-    user_confirm_yes_btn.grid(row=0, column=0)
-    user_confirm_no_btn.grid(row=0, column=1)
-
-def get_text(frame, entry):
+def get_text(win, entry):
     save_name = entry.get()
     
     name = save_name
@@ -58,43 +58,66 @@ def get_text(frame, entry):
     with open(SAVE_FILE, "w") as f:
         json.dump(list_of_saves, f, indent=2)
 
-    for widgit in frame.winfo_children():
-        widgit.destroy()
+    clear_canvas_controls(win)
+    canvas = win.bg_canvas
+    canvas.delete("save_prompt")
+    canvas.create_text(
+        win.winfo_reqwidth() // 2,
+        500,
+        text=f"{save_name}: Saved Successfully",
+        fill=COLOURS["text"],
+        font=design.FONTS["heading"],
+        width=700,
+        justify="center",
+        tags="save_prompt",
+    )
 
-    info_lbl_a = Label(frame, text=f"{save_name}: Saved Successfully")
-    design.style_heading(info_lbl_a)
-    info_lbl_a.pack()
-
-
-
-def user_save_confirm(win, widgit_list, confirmation):
-    global save_name
-    win.after(500, lambda: widgit_destroy(widgit_list))
-    confirm_frame = Frame(win)
-    save_name_label = Label(confirm_frame)
-
-    design.style_frame(confirm_frame)
-    design.style_heading(save_name_label)
-
-    confirm_frame.pack()
-    save_name_label.pack()
+def user_save_confirm(win, confirmation):
+    clear_canvas_controls(win)
+    canvas = win.bg_canvas
+    canvas.delete("save_prompt")
     
     if confirmation == "Yes":
-        save_name_label.config(text="Name the marker: ")
-        entry_frame = Frame(confirm_frame)
-        save_name_entry = Entry(entry_frame)
-        entry_btn = Button(entry_frame, text="->", command=lambda: get_text(confirm_frame, save_name_entry))
-
-
-        design.style_frame(entry_frame)
+        canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            500,
+            text="Name the marker:",
+            fill=COLOURS["text"],
+            font=design.FONTS["heading"],
+            tags="save_prompt",
+        )
+        save_name_entry = Entry(canvas)
+        entry_btn = Button(canvas, text="->", command=lambda: get_text(win, save_name_entry))
         design.style_button(entry_btn)
 
-        
-        entry_frame.pack()
-        save_name_entry.grid(row=0, column=0)
-        entry_btn.grid(row=0, column=1)
+        center_x = win.winfo_reqwidth() // 2
+        controls_y = win.winfo_reqheight() - 80
+        canvas.create_window(
+            center_x - 55,
+            controls_y,
+            window=save_name_entry,
+            width=480,
+            height=40,
+            tags="canvas_control",
+        )
+        canvas.create_window(
+            center_x + 250,
+            controls_y,
+            window=entry_btn,
+            width=90,
+            height=62,
+            tags="canvas_control",
+        )
+        setattr(win, "canvas_controls", [save_name_entry, entry_btn])
     else:
-        win.after(1000, lambda: save_name_label.config(text="Seems the Time machine will be seeing some use."))
+        canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            500,
+            text="Seems the Time machine will be seeing some use.",
+            fill=COLOURS["text"],
+            font=design.FONTS["heading"],
+            tags="save_prompt",
+        )
         win.after(5000, lambda: win.destroy())
 
 
@@ -140,51 +163,126 @@ game_state = {
     "question count": question_count
 }
 
-stats_frame = None
-
-
 list_of_saves = load_saves()
 
+def clear_canvas_controls(win):
+    canvas = win.bg_canvas
+    canvas.delete("canvas_control")
+    for control in getattr(win, "canvas_controls", []):
+        if control.winfo_exists():
+            control.destroy()
+    setattr(win, "canvas_controls", [])
+
+def show_canvas_buttons(win, button_options):
+    clear_canvas_controls(win)
+    canvas = win.bg_canvas
+    window_width = win.winfo_reqwidth()
+    window_height = win.winfo_reqheight()
+    margin = 20
+    slot_width = (window_width - (2 * margin)) / len(button_options)
+    buttons = []
+
+    for index, (text, command) in enumerate(button_options):
+        button = Button(canvas, text=text, command=command)
+        design.style_button(button)
+        canvas.create_window(
+            margin + slot_width * (index + 0.5),
+            window_height - 80,
+            window=button,
+            width=int(slot_width - 12),
+            height=62,
+            tags="canvas_control",
+        )
+        buttons.append(button)
+
+    setattr(win, "canvas_controls", buttons)
+
+def update_level_background(win):
+    if current_level < 5:
+        image_index = 1
+    elif current_level < 10:
+        image_index = 2
+    elif current_level < 14:
+        image_index = 3
+    elif current_level < 19:
+        image_index = 4
+    else:
+        image_index = 5
+
+    win.bg_canvas.itemconfigure(
+        "background",
+        image=win.bg_images[image_index],
+    )
+
 def next_level_confirm(win):
-    confirmation_lbl = Label(win, text="Would you like to proceed to the next sector?")
-    button_frame = Frame(win)
-    confirm_yes_btn = Button(button_frame, text="Yes", command=lambda: begin_next_level_confirm(win, [confirmation_lbl, button_frame], "Yes"))
-    confirm_no_btn = Button(button_frame, text="No", command=lambda: begin_next_level_confirm(win, [confirmation_lbl, button_frame], "No"))
+    canvas = win.bg_canvas
+    canvas.delete("gameplay", "prompt", "feedback")
+    canvas.create_text(
+        win.winfo_reqwidth() // 2,
+        500,
+        text="Would you like to proceed to the next sector?",
+        fill=COLOURS["text"],
+        font=design.FONTS["heading"],
+        width=700,
+        justify="center",
+        tags=("gameplay", "prompt"),
+    )
+    show_canvas_buttons(
+        win,
+        [
+            ("Yes", lambda: begin_next_level_confirm(win, "Yes")),
+            ("No", lambda: begin_next_level_confirm(win, "No")),
+        ],
+    )
 
-    design.style_heading(confirmation_lbl)
-    design.style_frame(button_frame)
-    design.style_button(confirm_yes_btn)
-    design.style_button(confirm_no_btn)
-
-    confirmation_lbl.pack()
-    button_frame.pack()
-    confirm_yes_btn.grid(row=0, column=0)
-    confirm_no_btn.grid(row=0, column=1)
-
-
-
-def begin_next_level_confirm(win, widgit_list, confirmation):
+def begin_next_level_confirm(win, confirmation):
     if confirmation == "No":
-        win.after(1500, lambda: widgit_destroy(widgit_list))
-        info_lbl_b = Label(win, text="Rest well. We can continue a next time.")
-        design.style_heading(info_lbl_b)
-        info_lbl_b.pack()
-        win.after(3000, lambda: widgit_destroy([info_lbl_b]))    
+        clear_canvas_controls(win)
+        canvas = win.bg_canvas
+        canvas.delete("prompt")
+        prompt_id = canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            500,
+            text="Rest well. We can continue a next time.",
+            fill=COLOURS["text"],
+            font=design.FONTS["heading"],
+            width=700,
+            justify="center",
+            tags="prompt",
+        )
+        win.after(1200, lambda: canvas.delete(prompt_id))
         win.after(1500, lambda: save_progress(win))
     else:
+        clear_canvas_controls(win)
+        win.bg_canvas.delete("prompt")
         win.after(1500, lambda: next_level(win))
         
-def begin_confirm(win, label, frame, confirmation):
+def begin_confirm(win, confirmation):
+    canvas = win.bg_canvas
     if confirmation == "Yes":
-        label.config(text="May your calculations be true.")
-        win.after(500, lambda: widgit_destroy([label, frame]))
+        clear_canvas_controls(win)
+        canvas.delete("prompt")
+        prompt_id = canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            500,
+            text="May your calculations be true.",
+            fill=COLOURS["text"],
+            font=design.FONTS["heading"],
+            tags="prompt",
+        )
+        win.after(500, lambda: canvas.delete(prompt_id))
         win.after(600, lambda: game_loop(win))
     else:
-        label.config(text="We understand the burden is too heavy.")
-
-def widgit_destroy(widgit_list):
-    for widgit in widgit_list:
-        widgit.destroy()
+        canvas.delete("prompt")
+        canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            500,
+            text="We understand the burden is too heavy.",
+            fill=COLOURS["text"],
+            font=design.FONTS["heading"],
+            tags="prompt",
+        )
+        win.after(1000, win.destroy)
 
 def display_narrative(win, section_title, story_text=""):
     canvas = win.bg_canvas
@@ -193,7 +291,7 @@ def display_narrative(win, section_title, story_text=""):
 
     canvas.create_text(
         center_x,
-        180,
+        65,
         text=section_title,
         fill=COLOURS["blue_light"],
         font=design.FONTS["title"],
@@ -204,11 +302,11 @@ def display_narrative(win, section_title, story_text=""):
     if story_text:
         canvas.create_text(
             center_x,
-            330,
+            180,
             text=story_text,
             fill=COLOURS["text"],
             font=design.FONTS["body"],
-            width=700,
+            width=740,
             justify="center",
             tags="narrative",
         )
@@ -217,6 +315,8 @@ def next_level(win):
     global current_level, current_level_data, playing, keywords, question_count, cells_collected, cells_to_be_collected
     global level, reactor_integrity, amplify_count, dissipate_count, Question_type, in_play_integrity
 
+    clear_canvas_controls(win)
+    win.bg_canvas.delete("gameplay", "prompt", "feedback")
     for widgit in win.winfo_children():
         if widgit is not win.bg_canvas:
             widgit.destroy()
@@ -227,6 +327,7 @@ def next_level(win):
         #exit
     else:
         current_level_data = levels[current_level]
+        update_level_background(win)
         keywords = current_level_data.keywords
         cells_to_be_collected = current_level_data.cells_to_be_collected
         reactor_integrity = current_level_data.reactor_integrity
@@ -243,79 +344,62 @@ def next_level(win):
         win.after(1000, lambda: game_loop(win))
 
 def display_current_stats(win):
-    global in_play_integrity, reactor_integrity, cells_collected, cells_to_be_collected, stats_frame
-
-    stats_frame = Frame(win)
-
-    reactor_int_lbl = Label(stats_frame, text=f"Reactor Integrity is at {in_play_integrity}/{reactor_integrity}")
-    cells_col_lbl = Label(stats_frame, text=f"Cells collected: {cells_collected}/{cells_to_be_collected}")
-
-    design.style_frame(stats_frame)
-    design.style_body(reactor_int_lbl)
-    design.style_body(cells_col_lbl)
-
-    stats_frame.pack()
-    reactor_int_lbl.pack()
-    cells_col_lbl.pack()
+    canvas = win.bg_canvas
+    canvas.delete("stats")
+    canvas.create_text(
+        win.winfo_reqwidth() // 2,
+        355,
+        text=(
+            f"Reactor Integrity is at {in_play_integrity}/{reactor_integrity}\n"
+            f"Cells collected: {cells_collected}/{cells_to_be_collected}"
+        ),
+        fill=COLOURS["text"],
+        font=design.FONTS["subheading"],
+        justify="center",
+        tags=("gameplay", "stats"),
+    )
 
 def questions(win, question_type, position, keyword, movement_int):
-    question_frame = Frame(win)
-    question_lbl = Label(question_frame)
-
-    design.style_frame(question_frame)
-    design.style_body(question_lbl)
-
+    canvas = win.bg_canvas
+    canvas.delete("question", "feedback")
+    clear_canvas_controls(win)
     answer_list = []
 
-    for widgit in win.winfo_children():
-        if isinstance(widgit, Button):
-            widgit.destroy()
-
-    button_frame = Frame(question_frame)
-
-    answer_1_btn = Button(button_frame)
-    answer_2_btn = Button(button_frame)
-    answer_3_btn = Button(button_frame)
-
-    design.style_frame(button_frame)
-    design.style_button(answer_1_btn)
-    design.style_button(answer_2_btn)
-    design.style_button(answer_3_btn)
-
-
-    # get question
     if question_type == "Regular":
-        question_lbl.config(text=qf.get_question("Regular", position, keyword, movement_int))
-
+        question_text = qf.get_question("Regular", position, keyword, movement_int)
         correct_answer, alt_answer_1, alt_answer_2 = answers("Regular", position, movement_int, keyword)
         answer_list.extend([correct_answer, alt_answer_1, alt_answer_2])
-        """(f"Testing: {correct_answer, alt_answer_1, alt_answer_2}")"""
-
-    
     elif question_type == "Unknown":
-        question_lbl.config(text=qf.get_question("Unknown", position, keyword, movement_int))
-
+        question_text = qf.get_question("Unknown", position, keyword, movement_int)
         correct_answer, alt_answer_1, alt_answer_2 = answers("Unknown", position, movement_int, keyword)
         answer_list.extend([correct_answer, alt_answer_1, alt_answer_2])
-        """print(f"Testing: {correct_answer, alt_answer_1, alt_answer_2}") """
+    else:
+        raise ValueError(f"Unknown question type: {question_type}")
 
     random.shuffle(answer_list)
+    canvas.create_text(
+        win.winfo_reqwidth() // 2,
+        475,
+        text=question_text,
+        fill=COLOURS["text"],
+        font=design.FONTS["body"],
+        width=740,
+        justify="center",
+        tags=("gameplay", "question"),
+    )
 
-    question_frame.pack()
-    question_lbl.pack()
-
-    button_frame.pack(fill="x", expand=True, padx=10, anchor="n")
-
-    answer_1_btn.config(text=answer_list[0], command=lambda: check_answer(win, answer_list[0], question_type, position, keyword, movement_int))
-    answer_2_btn.config(text=answer_list[1], command=lambda: check_answer(win, answer_list[1], question_type, position, keyword, movement_int))
-    answer_3_btn.config(text=answer_list[2], command=lambda: check_answer(win, answer_list[2], question_type, position, keyword, movement_int))
-
-
-
-    answer_1_btn.grid(row=0, column=0, padx=10, sticky='ews')
-    answer_2_btn.grid(row=0, column=1, padx=10, sticky='ews')
-    answer_3_btn.grid(row=0, column=2, padx=10, sticky='ews')
-    
+    show_canvas_buttons(
+        win,
+        [
+            (
+                answer,
+                lambda answer=answer: check_answer(
+                    win, answer, question_type, position, keyword, movement_int
+                ),
+            )
+            for answer in answer_list
+        ],
+    )
 
 def answers(qtype, position, movement_int, keyword):
     if qtype == "Regular":
@@ -348,58 +432,73 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
     new_position = answer
     correct_answer = answers(question_type, float(position), float(movement_int), keyword)[0]
 
-    for widgit in win.winfo_children():
-        if isinstance(widgit, Frame):
-            widgit.destroy()
-
-    ans_check_frame = Frame(win)
-    message_lbl_1 = Label(ans_check_frame)
-    message_lbl_2 = Label(ans_check_frame)
-
-    design.style_frame(ans_check_frame)
-    design.style_heading(message_lbl_1)
-    design.style_heading(message_lbl_2)
-
-    ans_check_frame.pack()
-
-
+    canvas = win.bg_canvas
+    clear_canvas_controls(win)
+    canvas.delete("stats", "question", "feedback")
+    center_x = win.winfo_reqwidth() // 2
 
     if new_position == correct_answer:   #type: ignore
-        message_lbl_1.config(text="You got it!")
-        message_lbl_1.pack() 
+        canvas.create_text(
+            center_x,
+            455,
+            text="You got it!",
+            fill=COLOURS["success"],
+            font=design.FONTS["feedback"],
+            tags="feedback",
+        )
         game_state["question count"] += 1
         cells_collected += 1
         game_state["position"] = answer
              
         
         if cells_collected == cells_to_be_collected:
-            message_lbl_2.config(text="You've stabalized this sector of the reactor. A job well done.")
-            message_lbl_2.pack()
+            canvas.create_text(
+                center_x,
+                500,
+                text="You've stabalized this sector of the reactor. A job well done.",
+                fill=COLOURS["text"],
+                font=design.FONTS["heading"],
+                width=740,
+                justify="center",
+                tags="feedback",
+            )
             win.after(1200, lambda: next_level_confirm(win))
             
         else:
-            win.after(1200, lambda: next_question(win, [message_lbl_1]))
+            win.after(1200, lambda: next_question(win))
         
         
     else:
-        message_lbl_1.config(text=f"You missed it. The correct position was {correct_answer}") #type: ignore
+        canvas.create_text(
+            center_x,
+            455,
+            text=f"You missed it. The correct position was {correct_answer}",
+            fill=COLOURS["red_light"],
+            font=design.FONTS["feedback"],
+            width=740,
+            justify="center",
+            tags="feedback",
+        ) #type: ignore
         game_state["question count"] += 1
         in_play_integrity -= 1
         game_state["position"] = answer
-        message_lbl_1.pack()
 
         if in_play_integrity == 0:
-            message_lbl_2.config(text="The reactor has failed. It's over for us all.")
-            message_lbl_2.pack()
+            canvas.create_text(
+                center_x,
+                500,
+                text="The reactor has failed. It's over for us all.",
+                fill=COLOURS["red_light"],
+                font=design.FONTS["heading"],
+                width=740,
+                justify="center",
+                tags="feedback",
+            )
         else:
-            win.after(1200, lambda: next_question(win, [message_lbl_1]))
+            win.after(1200, lambda: next_question(win))
 
-
-
-    
-
-def next_question(win, widgit_list):
-    widgit_destroy(widgit_list)
+def next_question(win):
+    win.bg_canvas.delete("feedback")
     game_loop(win)
 
 
@@ -422,10 +521,13 @@ def run_story(win, save_name=None):
         dissipate_count = 0
         resumed = True
 
+    clear_canvas_controls(win)
+    win.bg_canvas.delete("gameplay", "prompt", "feedback", "save_selection")
     for widgit in win.winfo_children():
         if widgit is not win.bg_canvas:
             widgit.destroy()
 
+    update_level_background(win)
     display_narrative(
         win,
         current_level_data.section_title,
@@ -433,21 +535,21 @@ def run_story(win, save_name=None):
     )
 
     if not resumed:
-        info_lbl = Label(win, text="Will you help us collect the energy cells?")
-        button_frame = Frame(win)
-        
-        begin_yes_btn = Button(button_frame, text="Yes", command=lambda: begin_confirm(win, info_lbl, button_frame, "Yes"))
-        begin_no_btn = Button(button_frame, text="No", command=lambda: begin_confirm(win, info_lbl, button_frame, "No"))
-
-        design.style_heading(info_lbl)
-        design.style_frame(button_frame)
-        design.style_button(begin_yes_btn)
-        design.style_button(begin_no_btn)
-
-        info_lbl.pack()
-        button_frame.pack()
-        begin_yes_btn.grid(row=0, column=0)
-        begin_no_btn.grid(row=0, column=1)  
+        win.bg_canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            500,
+            text="Will you help us collect the energy cells?",
+            fill=COLOURS["text"],
+            font=design.FONTS["heading"],
+            tags=("gameplay", "prompt"),
+        )
+        show_canvas_buttons(
+            win,
+            [
+                ("Yes", lambda: begin_confirm(win, "Yes")),
+                ("No", lambda: begin_confirm(win, "No")),
+            ],
+        )
     else:
         game_loop(win)
 

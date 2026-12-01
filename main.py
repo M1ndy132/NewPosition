@@ -10,18 +10,29 @@ def run_story_save(win, save_name):
 
 def main(win, mode):
     if mode == "Story":
-        info_lbl_1 = Label(win)
-        info_lbl_2 = Label(win)
+        canvas = win.bg_canvas
+        canvas.delete("save_selection")
 
         if list_of_saves:
-            info_lbl_1.config(text="Marker detected.")
-            info_lbl_2.config(text="Here's a list of saved markers\nPress the marker you wish to teleport to:")
-
-            design.style_title(info_lbl_1)
-            design.style_heading(info_lbl_2)
-
-            info_lbl_1.pack()
-            info_lbl_2.pack()
+            center_x = win.winfo_reqwidth() // 2
+            canvas.create_text(
+                center_x,
+                65,
+                text="Marker detected.",
+                fill=design.COLOURS["blue_light"],
+                font=design.FONTS["title"],
+                tags="save_selection",
+            )
+            canvas.create_text(
+                center_x,
+                140,
+                text="Here's a list of saved markers\nPress the marker you wish to teleport to:",
+                fill=design.COLOURS["text"],
+                font=design.FONTS["heading"],
+                width=720,
+                justify="center",
+                tags="save_selection",
+            )
 
             Button_list = []
             for n in range(len(list_of_saves)):
@@ -29,17 +40,31 @@ def main(win, mode):
                     item_button = Button(win, text=f"{item}, Level: {list_of_saves[n][item]["level"]}", command=lambda item=item: run_story_save(win, item))
                     Button_list.append(item_button)
 
-            for button in Button_list:
-                design.style_button(button)
-                button.pack()
-
             new_session_btn = Button(win, text="New Session", command=lambda: run_story_save(win, "New Session"))
-            design.style_button(new_session_btn)
-            new_session_btn.pack()
+            Button_list.append(new_session_btn)
+
+            if len(Button_list) == 1:
+                button_positions = [430]
+            else:
+                spacing = min(95, 360 / (len(Button_list) - 1))
+                button_positions = [
+                    250 + index * spacing
+                    for index in range(len(Button_list))
+                ]
+
+            for button, y_position in zip(Button_list, button_positions):
+                design.style_button(button)
+                button.place(relx=0.5, y=y_position, anchor="center")
 
         else:
             run_story(win)
     else:
-        info_lbl_3 = Label(win, text="Unknown Mode")
-        design.style_heading(info_lbl_3)
-        info_lbl_3.pack()
+        win.bg_canvas.delete("save_selection")
+        win.bg_canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            140,
+            text="Unknown Mode",
+            fill=design.COLOURS["text"],
+            font=design.FONTS["heading"],
+            tags="save_selection",
+        )
