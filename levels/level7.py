@@ -9,5 +9,5 @@ I dislike significantly more complicated situations."""
 Question_types = ["Regular"]
 
 keywords = ["Boost", "Drain", "Amplify"]
-cells_to_be_collected = 15
-reactor_integrity = 8
+cells_to_be_collected = 8
+reactor_integrity = 5

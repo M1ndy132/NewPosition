@@ -18,5 +18,5 @@ No going back to stop the reactor.
 Question_types = ["Unknown"]
 
 keywords = ["Drain", "Amplify"]
-cells_to_be_collected = 18
-reactor_integrity = 12
+cells_to_be_collected = 10
+reactor_integrity = 9

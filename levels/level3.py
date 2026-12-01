@@ -11,5 +11,5 @@ The displacement itself appears to be growing."""
 Question_types = ["Regular"]
 
 keywords = ["Boost","Amplify"]
-cells_to_be_collected = 10
-reactor_integrity = 7
+cells_to_be_collected = 5
+reactor_integrity = 3

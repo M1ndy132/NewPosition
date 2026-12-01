@@ -9,5 +9,5 @@ Is the reactor integrity okay?"""
 Question_types = ["Unknown"]
 
 keywords = ["Boost", "Drain", "Dissipate"]
-cells_to_be_collected = 20
-reactor_integrity = 15
+cells_to_be_collected = 10
+reactor_integrity = 9

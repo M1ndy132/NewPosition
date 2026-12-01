@@ -13,5 +13,5 @@ Both appear to be correct."""
 Question_types = ["Unknown", "Regular"]
 
 keywords = ["Drain", "Amplify", "Dissipate"]
-cells_to_be_collected = 30
-reactor_integrity = 11
+cells_to_be_collected = 15
+reactor_integrity = 10

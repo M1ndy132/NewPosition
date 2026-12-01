@@ -5,5 +5,5 @@ story_text = " "
 Question_types = ["Unknown"]
 
 keywords = ["Boost", "Dissipate"]
-cells_to_be_collected = 15
-reactor_integrity = 11
+cells_to_be_collected = 10
+reactor_integrity = 9

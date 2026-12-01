@@ -13,5 +13,5 @@ Some displacements are now shrinking instead."""
 Question_types = ["Regular"]
 
 keywords = ["Boost", "Dissipate"]
-cells_to_be_collected = 10
-reactor_integrity = 7
+cells_to_be_collected = 5
+reactor_integrity = 3

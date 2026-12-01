@@ -14,4 +14,4 @@ Question_types = ["Unknown"]
 
 keywords = ["Boost", "Drain"]
 cells_to_be_collected = 10
-reactor_integrity = 11
+reactor_integrity = 7

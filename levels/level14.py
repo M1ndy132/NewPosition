@@ -5,5 +5,5 @@ story_text = ""
 Question_types = ["Unknown"]
 
 keywords = ["Boost", "Drain", "Amplify"]
-cells_to_be_collected = 20
-reactor_integrity = 12
+cells_to_be_collected = 10
+reactor_integrity = 9
