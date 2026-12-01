@@ -1,5 +1,6 @@
 from tkinter import *
 from main import main
+from story import restart_game, restart_level
 import design
 from design import COLOURS
 
@@ -55,6 +56,19 @@ def start_game(mode):
     bg_canvas.place(x=0, y=0, relwidth=1, relheight=1)
     bg_canvas.create_image(0, 0, image=bg_images[1], anchor="nw", tags="background")
     setattr(game_win, "bg_canvas", bg_canvas)
+
+    game_menubar = Menu(game_win)
+    game_file_menu = Menu(game_menubar, tearoff=0)
+    game_file_menu.add_command(
+        label="Restart Level",
+        command=lambda: restart_level(game_win),
+    )
+    game_file_menu.add_command(
+        label="Restart Game",
+        command=lambda: restart_game(game_win),
+    )
+    game_menubar.add_cascade(label="File", menu=game_file_menu)
+    game_win.config(menu=game_menubar)
 
     main(game_win, mode)
     game_win.lift()

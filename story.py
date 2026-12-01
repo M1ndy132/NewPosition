@@ -10,7 +10,29 @@ levels = [level1, level2, level3, level4, level5, level6, level7, level8, level9
           level11, level12, level13, level14, level15, level16, level17, level18, level19, level20]
 
 SAVE_FILE = "saves.json"
-save_name = ""
+AUTO_SAVE_NAME = "Autosave"
+active_save_name = None
+autosave_session_active = False
+
+def schedule_callback(win, delay, callback):
+    pending_callbacks = getattr(win, "story_after_ids", set())
+    callback_id_holder = []
+
+    def run_callback():
+        pending_callbacks.discard(callback_id_holder[0])
+        callback()
+
+    callback_id = win.after(delay, run_callback)
+    callback_id_holder.append(callback_id)
+    pending_callbacks.add(callback_id)
+    setattr(win, "story_after_ids", pending_callbacks)
+    return callback_id
+
+def cancel_pending_callbacks(win):
+    pending_callbacks = getattr(win, "story_after_ids", set())
+    for callback_id in tuple(pending_callbacks):
+        win.after_cancel(callback_id)
+    pending_callbacks.clear()
 
 def load_saves():
     try:
@@ -26,7 +48,7 @@ def save_progress(win):
     canvas.create_text(
         win.winfo_reqwidth() // 2,
         500,
-        text="Markers tell us where we left off.\nWould you like to make a marker?",
+        text="Progress is saved automatically.\nWould you like to create a named marker?",
         fill=COLOURS["text"],
         font=design.FONTS["heading"],
         width=700,
@@ -42,35 +64,67 @@ def save_progress(win):
     )
 
 def get_text(win, entry):
-    save_name = entry.get()
-    
-    name = save_name
-    level = current_level
-
-    new_save = {
-        name: {
-            "level": level + 1
-        } 
-    }
-
-    list_of_saves.append(new_save)
-
-    with open(SAVE_FILE, "w") as f:
-        json.dump(list_of_saves, f, indent=2)
-
-    clear_canvas_controls(win)
+    global active_save_name
+    marker_name = entry.get().strip()
     canvas = win.bg_canvas
-    canvas.delete("save_prompt")
+
+    if not marker_name or marker_name.casefold() == AUTO_SAVE_NAME.casefold():
+        canvas.delete("save_error")
+        error_text = "Enter a marker name." if not marker_name else "That name is reserved."
+        canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            545,
+            text=error_text,
+            fill=COLOURS["red_light"],
+            font=design.FONTS["body"],
+            tags="save_error",
+        )
+        return
+
+    update_saved_levels([marker_name], current_level + 1)
+    active_save_name = marker_name
+    clear_canvas_controls(win)
+    canvas.delete("save_prompt", "save_error")
     canvas.create_text(
         win.winfo_reqwidth() // 2,
         500,
-        text=f"{save_name}: Saved Successfully",
+        text=f"{marker_name}: Saved Successfully",
         fill=COLOURS["text"],
         font=design.FONTS["heading"],
         width=700,
         justify="center",
         tags="save_prompt",
     )
+
+def update_saved_levels(save_names, completed_level):
+    saves = load_saves()
+    seen_names = set()
+
+    for name in save_names:
+        if not name or name in seen_names:
+            continue
+        seen_names.add(name)
+
+        for saved_game in saves:
+            if name in saved_game:
+                saved_game[name]["level"] = completed_level
+                break
+        else:
+            saves.append({name: {"level": completed_level}})
+
+    with open(SAVE_FILE, "w") as file:
+        json.dump(saves, file, indent=2)
+
+    list_of_saves[:] = saves
+
+def save_completed_level():
+    global autosave_session_active
+
+    save_names = [AUTO_SAVE_NAME]
+    if active_save_name:
+        save_names.append(active_save_name)
+    update_saved_levels(save_names, current_level + 1)
+    autosave_session_active = True
 
 def user_save_confirm(win, confirmation):
     clear_canvas_controls(win)
@@ -118,7 +172,7 @@ def user_save_confirm(win, confirmation):
             font=design.FONTS["heading"],
             tags="save_prompt",
         )
-        win.after(5000, lambda: win.destroy())
+        schedule_callback(win, 5000, win.destroy)
 
 
 
@@ -240,22 +294,30 @@ def begin_next_level_confirm(win, confirmation):
         clear_canvas_controls(win)
         canvas = win.bg_canvas
         canvas.delete("prompt")
+        if active_save_name:
+            prompt_text = f"Progress saved to {active_save_name}."
+        else:
+            prompt_text = "Rest well. We can continue a next time."
+
         prompt_id = canvas.create_text(
             win.winfo_reqwidth() // 2,
             500,
-            text="Rest well. We can continue a next time.",
+            text=prompt_text,
             fill=COLOURS["text"],
             font=design.FONTS["heading"],
             width=700,
             justify="center",
             tags="prompt",
         )
-        win.after(1200, lambda: canvas.delete(prompt_id))
-        win.after(1500, lambda: save_progress(win))
+        if active_save_name:
+            schedule_callback(win, 1500, win.destroy)
+        else:
+            schedule_callback(win, 1200, lambda: canvas.delete(prompt_id))
+            schedule_callback(win, 1500, lambda: save_progress(win))
     else:
         clear_canvas_controls(win)
         win.bg_canvas.delete("prompt")
-        win.after(1500, lambda: next_level(win))
+        schedule_callback(win, 1500, lambda: next_level(win))
         
 def begin_confirm(win, confirmation):
     canvas = win.bg_canvas
@@ -270,8 +332,8 @@ def begin_confirm(win, confirmation):
             font=design.FONTS["heading"],
             tags="prompt",
         )
-        win.after(500, lambda: canvas.delete(prompt_id))
-        win.after(600, lambda: game_loop(win))
+        schedule_callback(win, 500, lambda: canvas.delete(prompt_id))
+        schedule_callback(win, 600, lambda: game_loop(win))
     else:
         canvas.delete("prompt")
         canvas.create_text(
@@ -282,7 +344,7 @@ def begin_confirm(win, confirmation):
             font=design.FONTS["heading"],
             tags="prompt",
         )
-        win.after(1000, win.destroy)
+        schedule_callback(win, 1000, win.destroy)
 
 def display_narrative(win, section_title, story_text=""):
     canvas = win.bg_canvas
@@ -311,37 +373,115 @@ def display_narrative(win, section_title, story_text=""):
             tags="narrative",
         )
 
-def next_level(win):
-    global current_level, current_level_data, playing, keywords, question_count, cells_collected, cells_to_be_collected
-    global level, reactor_integrity, amplify_count, dissipate_count, Question_type, in_play_integrity
-
+def clear_level_screen(win):
+    cancel_pending_callbacks(win)
     clear_canvas_controls(win)
-    win.bg_canvas.delete("gameplay", "prompt", "feedback")
-    for widgit in win.winfo_children():
-        if widgit is not win.bg_canvas:
-            widgit.destroy()
+    win.bg_canvas.delete(
+        "gameplay",
+        "prompt",
+        "feedback",
+        "save_prompt",
+        "save_error",
+        "save_selection",
+        "narrative",
+    )
+    for widget in win.winfo_children():
+        if widget is not win.bg_canvas:
+            widget.destroy()
 
-    current_level += 1
+def configure_current_level():
+    global current_level_data, cells_to_be_collected, keywords, reactor_integrity
+
+    current_level_data = levels[current_level]
+    cells_to_be_collected = current_level_data.cells_to_be_collected
+    keywords = current_level_data.keywords
+    reactor_integrity = current_level_data.reactor_integrity
+
+def reset_level_state():
+    global cells_collected, in_play_integrity, amplify_count, dissipate_count, question_count
+
+    cells_collected = 0
+    in_play_integrity = reactor_integrity
+    amplify_count = 0
+    dissipate_count = 0
+    question_count = 0
+    game_state["question count"] = 0
+    game_state["position"] = 0
+
+def show_current_level(win, start_prompt=False, delay_before_game=0):
+    clear_level_screen(win)
+    update_level_background(win)
+
     if current_level >= len(levels):
         display_narrative(win, "You've stabalized all the sectors!")
-        #exit
-    else:
-        current_level_data = levels[current_level]
-        update_level_background(win)
-        keywords = current_level_data.keywords
-        cells_to_be_collected = current_level_data.cells_to_be_collected
-        reactor_integrity = current_level_data.reactor_integrity
-        game_state["question count"] = 0
-        cells_collected = 0
-        amplify_count = 0
-        dissipate_count = 0
-        in_play_integrity = reactor_integrity
-        display_narrative(
-            win,
-            current_level_data.section_title,
-            current_level_data.story_text,
+        return
+
+    display_narrative(
+        win,
+        current_level_data.section_title,
+        current_level_data.story_text,
+    )
+
+    if start_prompt:
+        win.bg_canvas.create_text(
+            win.winfo_reqwidth() // 2,
+            500,
+            text="Will you help us collect the energy cells?",
+            fill=COLOURS["text"],
+            font=design.FONTS["heading"],
+            tags=("gameplay", "prompt"),
         )
-        win.after(1000, lambda: game_loop(win))
+        show_canvas_buttons(
+            win,
+            [
+                ("Yes", lambda: begin_confirm(win, "Yes")),
+                ("No", lambda: begin_confirm(win, "No")),
+            ],
+        )
+    elif delay_before_game:
+        schedule_callback(win, delay_before_game, lambda: game_loop(win))
+    else:
+        game_loop(win)
+
+def next_level(win):
+    global current_level
+
+    current_level += 1
+    if current_level < len(levels):
+        configure_current_level()
+        reset_level_state()
+    show_current_level(win, delay_before_game=1000)
+
+def restart_level(win):
+    global current_level
+
+    if current_level >= len(levels):
+        current_level = len(levels) - 1
+
+    save_names = []
+    if autosave_session_active or active_save_name:
+        save_names.append(AUTO_SAVE_NAME)
+    if active_save_name:
+        save_names.append(active_save_name)
+    if save_names:
+        update_saved_levels(save_names, current_level)
+
+    configure_current_level()
+    reset_level_state()
+    show_current_level(win)
+
+def restart_game(win):
+    global current_level, autosave_session_active
+
+    current_level = 0
+    save_names = [AUTO_SAVE_NAME]
+    if active_save_name:
+        save_names.append(active_save_name)
+    update_saved_levels(save_names, 0)
+    autosave_session_active = True
+    configure_current_level()
+    reset_level_state()
+    show_current_level(win, start_prompt=True)
 
 def display_current_stats(win):
     canvas = win.bg_canvas
@@ -462,10 +602,11 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
                 justify="center",
                 tags="feedback",
             )
-            win.after(1200, lambda: next_level_confirm(win))
+            save_completed_level()
+            schedule_callback(win, 1200, lambda: next_level_confirm(win))
             
         else:
-            win.after(1200, lambda: next_question(win))
+            schedule_callback(win, 1200, lambda: next_question(win))
         
         
     else:
@@ -495,7 +636,7 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
                 tags="feedback",
             )
         else:
-            win.after(1200, lambda: next_question(win))
+            schedule_callback(win, 1200, lambda: next_question(win))
 
 def next_question(win):
     win.bg_canvas.delete("feedback")
@@ -503,55 +644,22 @@ def next_question(win):
 
 
 def run_story(win, save_name=None):
-    global playing, current_level, current_level_data
-    global cells_to_be_collected, keywords, reactor_integrity
-    global amplify_count, dissipate_count, question_count, in_play_integrity, cells_collected
+    global current_level, active_save_name, autosave_session_active
 
-    resumed = False
     if save_name:
+        active_save_name = save_name
         current_level = load_progress(save_name)
-        current_level_data = levels[current_level]
-        cells_to_be_collected = current_level_data.cells_to_be_collected
-        keywords = current_level_data.keywords
-        reactor_integrity = current_level_data.reactor_integrity
-        in_play_integrity = reactor_integrity
-        game_state["question count"] = 0
-        cells_collected = 0
-        amplify_count = 0
-        dissipate_count = 0
-        resumed = True
-
-    clear_canvas_controls(win)
-    win.bg_canvas.delete("gameplay", "prompt", "feedback", "save_selection")
-    for widgit in win.winfo_children():
-        if widgit is not win.bg_canvas:
-            widgit.destroy()
-
-    update_level_background(win)
-    display_narrative(
-        win,
-        current_level_data.section_title,
-        current_level_data.story_text,
-    )
-
-    if not resumed:
-        win.bg_canvas.create_text(
-            win.winfo_reqwidth() // 2,
-            500,
-            text="Will you help us collect the energy cells?",
-            fill=COLOURS["text"],
-            font=design.FONTS["heading"],
-            tags=("gameplay", "prompt"),
-        )
-        show_canvas_buttons(
-            win,
-            [
-                ("Yes", lambda: begin_confirm(win, "Yes")),
-                ("No", lambda: begin_confirm(win, "No")),
-            ],
-        )
+        autosave_session_active = save_name.casefold() == AUTO_SAVE_NAME.casefold()
     else:
-        game_loop(win)
+        active_save_name = None
+        current_level = 0
+        autosave_session_active = False
+
+    if current_level < len(levels):
+        configure_current_level()
+        reset_level_state()
+
+    show_current_level(win, start_prompt=not bool(save_name))
 
 def game_loop(win):
         global playing, current_level, current_level_data

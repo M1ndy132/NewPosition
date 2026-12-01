@@ -1,5 +1,5 @@
 from tkinter import *
-from story import run_story, list_of_saves
+from story import levels, run_story, list_of_saves
 import design
 
 def run_story_save(win, save_name):
@@ -37,7 +37,17 @@ def main(win, mode):
             Button_list = []
             for n in range(len(list_of_saves)):
                 for item in list_of_saves[n]:
-                    item_button = Button(win, text=f"{item}, Level: {list_of_saves[n][item]["level"]}", command=lambda item=item: run_story_save(win, item))
+                    saved_level = list_of_saves[n][item]["level"]
+                    progress_text = (
+                        "Complete"
+                        if saved_level >= len(levels)
+                        else f"Level {saved_level + 1}"
+                    )
+                    item_button = Button(
+                        win,
+                        text=f"{item}, {progress_text}",
+                        command=lambda item=item: run_story_save(win, item),
+                    )
                     Button_list.append(item_button)
 
             new_session_btn = Button(win, text="New Session", command=lambda: run_story_save(win, "New Session"))
