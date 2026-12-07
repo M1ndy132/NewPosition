@@ -1,12 +1,49 @@
 from tkinter import *
-from story import levels, run_story, list_of_saves
+from tkinter import messagebox, simpledialog
+from story import (
+    has_autosave,
+    levels,
+    list_of_saves,
+    rename_autosave,
+    run_story,
+)
 import design
 
 def run_story_save(win, save_name):
-    if save_name == "New Session":
-        run_story(win)
-    else:
-        run_story(win, save_name)
+    run_story(win, save_name)
+
+def start_new_session(win):
+    if has_autosave():
+        rename_existing_autosave = messagebox.askyesnocancel(
+            "Autosave Found",
+            "Starting a new session will overwrite the autosave. "
+            "Would you like to rename it first?\n\n"
+            "Choose No to continue without renaming.",
+            parent=win,
+        )
+        if rename_existing_autosave is None:
+            return
+
+        if rename_existing_autosave:
+            save_name = simpledialog.askstring(
+                "Rename Autosave",
+                "Enter a name for the autosave:",
+                parent=win,
+            )
+            if save_name is None:
+                return
+
+            try:
+                rename_autosave(save_name)
+            except ValueError as error:
+                messagebox.showerror(
+                    "Could Not Rename Autosave",
+                    str(error),
+                    parent=win,
+                )
+                return
+
+    run_story(win)
 
 def main(win, mode):
     if mode == "Story":
@@ -50,7 +87,11 @@ def main(win, mode):
                     )
                     Button_list.append(item_button)
 
-            new_session_btn = Button(win, text="New Session", command=lambda: run_story_save(win, "New Session"))
+            new_session_btn = Button(
+                win,
+                text="New Session",
+                command=lambda: start_new_session(win),
+            )
             Button_list.append(new_session_btn)
 
             if len(Button_list) == 1:

@@ -219,6 +219,52 @@ game_state = {
 
 list_of_saves = load_saves()
 
+def has_autosave():
+    return any(
+        name.casefold() == AUTO_SAVE_NAME.casefold()
+        for saved_game in list_of_saves
+        for name in saved_game
+    )
+
+def rename_autosave(save_name):
+    name = save_name.strip()
+    if not name:
+        raise ValueError("Enter a name for the autosave.")
+    if name.casefold() == AUTO_SAVE_NAME.casefold():
+        raise ValueError("That name is reserved.")
+
+    saves = load_saves()
+    if any(
+        existing_name.casefold() == name.casefold()
+        for saved_game in saves
+        for existing_name in saved_game
+        if existing_name.casefold() != AUTO_SAVE_NAME.casefold()
+    ):
+        raise ValueError("A save with that name already exists.")
+
+    for saved_game in saves:
+        autosave_name = next(
+            (
+                existing_name
+                for existing_name in saved_game
+                if existing_name.casefold() == AUTO_SAVE_NAME.casefold()
+            ),
+            None,
+        )
+        if autosave_name is not None:
+            progress = saved_game.pop(autosave_name)
+            if not saved_game:
+                saves.remove(saved_game)
+            saves.append({name: progress})
+            break
+    else:
+        raise ValueError("No autosave was found to rename.")
+
+    with open(SAVE_FILE, "w") as file:
+        json.dump(saves, file, indent=2)
+
+    list_of_saves[:] = saves
+
 def clear_canvas_controls(win):
     canvas = win.bg_canvas
     canvas.delete("canvas_control")
@@ -386,7 +432,7 @@ def clear_level_screen(win):
         "narrative",
     )
     for widget in win.winfo_children():
-        if widget is not win.bg_canvas:
+        if widget not in (win.bg_canvas, getattr(win, "game_menubar", None)):
             widget.destroy()
 
 def configure_current_level():
@@ -543,15 +589,15 @@ def questions(win, question_type, position, keyword, movement_int):
 
 def answers(qtype, position, movement_int, keyword):
     if qtype == "Regular":
-        keyword_master_list = [{"Key": "Boost", "Calculation": (position + movement_int)}, 
-                           {"Key": "Drain", "Calculation": (position - movement_int)}, 
-                           {"Key": "Amplify", "Calculation": (position * movement_int)}, 
+        keyword_master_list = [{"Key": "Boost", "Calculation": round(position + movement_int, 1)},
+                           {"Key": "Drain", "Calculation": round(position - movement_int, 1)},
+                           {"Key": "Amplify", "Calculation": round(position * movement_int, 1)},
                            {"Key": "Dissipate", "Calculation": round(position/movement_int, 1)}]
     elif qtype == "Unknown":
-        keyword_master_list = [{"Key": "Boost", "Calculation": (position - movement_int)}, 
-                                   {"Key": "Drain", "Calculation": (position + movement_int)}, 
+        keyword_master_list = [{"Key": "Boost", "Calculation": round(position - movement_int, 1)},
+                                   {"Key": "Drain", "Calculation": round(position + movement_int, 1)},
                                    {"Key": "Amplify", "Calculation": round(position/movement_int, 1)}, 
-                                   {"Key": "Dissipate", "Calculation":position * movement_int}]
+                                   {"Key": "Dissipate", "Calculation": round(position * movement_int, 1)}]
 
     for key in keyword_master_list:
             if keyword == key["Key"]:
@@ -588,10 +634,11 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
         )
         game_state["question count"] += 1
         cells_collected += 1
-        game_state["position"] = answer
+        game_state["position"] = round(answer, 1)
              
         
         if cells_collected == cells_to_be_collected:
+            display_current_stats(win)
             canvas.create_text(
                 center_x,
                 500,
@@ -622,7 +669,7 @@ def check_answer(win, answer, question_type, position, keyword, movement_int):
         ) #type: ignore
         game_state["question count"] += 1
         in_play_integrity -= 1
-        game_state["position"] = answer
+        game_state["position"] = round(answer, 1)
 
         if in_play_integrity == 0:
             canvas.create_text(
